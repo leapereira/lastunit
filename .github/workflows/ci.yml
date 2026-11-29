@@ -1,0 +1,80 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  services:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [orders]
+
+    env:
+      COMPOSE_PROJECT_NAME: lastunit-ci
+      CI_SERVICE: ${{ matrix.service }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          cp "services/$CI_SERVICE/.env.example" "services/$CI_SERVICE/.env"
+          printf 'WWWUSER=%s\nWWWGROUP=%s\n' "$(id -u)" "$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Check and install dependencies
+        working-directory: services/${{ matrix.service }}
+        run: |
+          composer validate --strict
+          composer audit --locked
+          composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Build service image
+        run: docker compose build "$CI_SERVICE"
+
+      - name: Run Pint and Pest
+        run: |
+          docker compose run --no-deps --rm -T "$CI_SERVICE" php vendor/bin/pint --test
+          docker compose run --no-deps --rm -T "$CI_SERVICE" php artisan test
+
+      - name: Clean up Compose
+        if: ${{ always() }}
+        run: docker compose down --volumes
+
+  ci:
+    name: CI
+    needs: services
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify CI result
+        env:
+          SERVICES_RESULT: ${{ needs.services.result }}
+        run: test "$SERVICES_RESULT" = success
