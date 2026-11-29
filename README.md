@@ -42,6 +42,10 @@ La primera vez que PostgreSQL inicializa su volumen, crea la base `orders` y el 
 
 ## Uso de la API
 
+### Documentación interactiva
+
+Scramble genera la documentación de la API de Pedidos. Con el entorno local levantado y el puerto predeterminado, podés consultar los endpoints y la especificación OpenAPI. [Documentación interactiva](http://localhost:8000/docs/api) · [Especificación OpenAPI](http://localhost:8000/docs/api.json)
+
 ### Comprobar el estado de Pedidos
 
 | Ruta | Qué comprueba | Respuesta |
@@ -96,6 +100,12 @@ La raíz contiene la [plantilla de Compose](.env.example). Pedidos tiene su prop
 ## Comandos de desarrollo
 
 Ejecutá estos comandos desde la raíz del repositorio.
+
+### Cargar productos de ejemplo
+
+```bash
+docker compose exec -T orders php artisan migrate --seed
+```
 
 ### Consultar logs
 
