@@ -116,7 +116,15 @@ docker compose exec -T orders php artisan test
 docker compose exec -T orders php vendor/bin/pint --test
 ```
 
-Las pruebas de Pest cubren el arranque de Laravel y las respuestas `200` y `503` de la sonda de PostgreSQL.
+Las pruebas de Pest cubren el arranque de Laravel y las respuestas `200` y `503` de la sonda de salud con una consulta a PostgreSQL simulada.
+
+### Integración continua
+
+GitHub Actions prueba todos los servicios de la matriz en cada PR hacia `main`, cada push a `main` y cada ejecución manual. El check `CI` reúne los resultados.
+
+Cada job valida Docker Compose, valida y audita las dependencias de Composer, construye la imagen y ejecuta Pint y Pest.
+
+Para incorporar un servicio Laravel, usá el mismo nombre para su carpeta en `services/` y su servicio en Docker Compose. Agregá ese nombre a la matriz de `ci.yml`. [Workflow de CI](.github/workflows/ci.yml)
 
 ### Detener el entorno
 
