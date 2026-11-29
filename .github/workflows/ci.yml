@@ -46,6 +46,7 @@ jobs:
       - name: Prepare environment
         run: |
           cp .env.example .env
+          cp "services/$CI_SERVICE/.env.example" "services/$CI_SERVICE/.env"
           printf 'WWWUSER=%s\nWWWGROUP=%s\n' "$(id -u)" "$(id -g)" >> "$GITHUB_ENV"
 
       - name: Check and install dependencies
