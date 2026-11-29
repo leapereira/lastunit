@@ -1,35 +1,127 @@
 # LastUnit
 
-API de pedidos, inventario, pagos simulados y seguimiento de envíos. [Diseño del proyecto](ARCHITECTURE.md)
+API de pedidos, inventario, pagos simulados y seguimiento de envíos. El entorno local levanta el servicio de **Pedidos** con Laravel 13, PHP 8.5 y PostgreSQL 17. [Arquitectura de LastUnit](ARCHITECTURE.md)
 
-## Servicio de Pedidos
+## Requisitos
 
-Pedidos está en `services/orders/` y usa Laravel 13 con PHP 8.5. Docker Compose construye el contenedor `orders` con Laravel Sail.
+- Docker.
+- PHP 8.5 y Composer para instalar las dependencias de Pedidos y preparar Laravel Sail.
 
-## Arranque local
+## Desarrollo
 
-Con Docker Desktop iniciado en modo de contenedores Linux, instalá las dependencias de Pedidos. En Windows podés hacerlo desde Git Bash.
+### Preparar el entorno
 
-```bash
-cd services/orders
-composer.bat install
-```
-
-Si todavía no existe `services/orders/.env`, copiá `.env.example` a `.env` y ejecutá `php.exe artisan key:generate` desde `services/orders/`.
-
-Volvé a la raíz del repositorio para preparar la configuración de Compose y levantar Pedidos con PostgreSQL.
+Desde la raíz del repositorio, creá el `.env` de Docker Compose e instalá las dependencias de Pedidos.
 
 ```bash
 test -f .env || cp .env.example .env
-docker compose up -d --build --wait
+
+cd services/orders
+composer install
+
+if [ ! -f .env ]; then
+  cp .env.example .env
+  php artisan key:generate
+fi
+
+cd ../..
 ```
 
-## Verificar PostgreSQL
+Laravel Sail aporta el `Dockerfile` para construir la imagen de PHP de Pedidos. Composer lo instala en `services/orders/vendor/`.
 
-Pedidos se conecta al servicio `postgres` con la base y el rol `orders`. Para verificar la conexión, ejecutá este comando desde la raíz.
+### Iniciar los servicios
+
+Desde la raíz, construí y levantá Pedidos y PostgreSQL.
+
+```bash
+docker compose up -d --build --wait
+docker compose ps
+```
+
+La primera vez que PostgreSQL inicializa su volumen, crea la base `orders` y el rol con el que Pedidos se conecta. El primer arranque también construye la imagen de Sail.
+
+## Uso de la API
+
+### Comprobar el estado de Pedidos
+
+| Ruta | Qué comprueba | Respuesta |
+| --- | --- | --- |
+| `GET /up` | Laravel está en ejecución. | `200 OK`. |
+| `GET /api/v1/health` | Pedidos puede ejecutar `SELECT 1` en PostgreSQL. | `200 OK` con `{"status":"ok"}` o `503 Service Unavailable` con `{"status":"unavailable"}`. |
+
+Con el puerto predeterminado, consultá las sondas en `http://localhost:8000` desde el navegador o con `curl`.
+
+```bash
+curl -i http://localhost:8000/up
+curl -i http://localhost:8000/api/v1/health
+```
+
+### Probar la recuperación de PostgreSQL
+
+Al detener PostgreSQL, la sonda devuelve `503`. Al volver a iniciar la base y repetir la consulta, devuelve `200`.
+
+```bash
+docker compose stop postgres
+curl -i http://localhost:8000/api/v1/health
+
+docker compose up -d --wait postgres
+curl -i http://localhost:8000/api/v1/health
+```
+
+## Configuración
+
+### Puertos y red
+
+| Servicio | Puerto interno | Acceso local predeterminado | Variable del `.env` raíz |
+| --- | ---: | --- | --- |
+| Pedidos (`orders`) | `80` | `http://localhost:8000` | `ORDERS_PORT` |
+| PostgreSQL (`postgres`) | `5432` | `localhost:5432` | `POSTGRES_PORT` |
+
+Para cambiar un puerto local, editá la variable correspondiente en el `.env` de la raíz y ejecutá `docker compose up -d`. Compose ajusta `APP_URL` a `ORDERS_PORT`.
+
+Desde un cliente PostgreSQL local, conectate a `localhost` con el puerto publicado, la base `orders`, el usuario `orders` y la contraseña `ORDERS_DB_PASSWORD` del `.env` de la raíz. Dentro de Docker, Pedidos sigue usando `postgres:5432`.
+
+### Variables de entorno
+
+La raíz contiene la [plantilla de Compose](.env.example). Pedidos tiene su propia [plantilla de Laravel](services/orders/.env.example).
+
+| Entorno | Variables | Uso |
+| --- | --- | --- |
+| Compose | `POSTGRES_ADMIN_PASSWORD`, `ORDERS_DB_PASSWORD` | Contraseñas de desarrollo. Configuralas antes de inicializar el volumen. |
+| Compose | `WWWUSER`, `WWWGROUP`, `SAIL_XDEBUG_MODE` | Usuario y grupo de Sail y modo de depuración de PHP. |
+| Pedidos | `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_URL` | Configuración de Laravel. |
+| Pedidos | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL. Compose pasa estos valores al contenedor. |
+| Pedidos | `CACHE_STORE`, `SESSION_DRIVER`, `QUEUE_CONNECTION` | Caché en archivos, sesiones en memoria y colas síncronas en el entorno local. |
+
+## Comandos de desarrollo
+
+Ejecutá estos comandos desde la raíz del repositorio.
+
+### Consultar logs
+
+```bash
+docker compose logs -f orders
+```
+
+### Verificar PostgreSQL
 
 ```bash
 docker compose exec -T orders php artisan db:show --database=pgsql --no-interaction
 ```
 
-PostgreSQL crea la base `orders` y el rol `orders` al inicializar el volumen. Podés ajustar `ORDERS_DB_PASSWORD` y `POSTGRES_ADMIN_PASSWORD` en el `.env` de la raíz antes del primer arranque.
+### Ejecutar pruebas y comprobar el formato
+
+```bash
+docker compose exec -T orders php artisan test
+docker compose exec -T orders php vendor/bin/pint --test
+```
+
+Las pruebas de Pest cubren el arranque de Laravel y las respuestas `200` y `503` de la sonda de PostgreSQL.
+
+### Detener el entorno
+
+```bash
+docker compose down
+```
+
+El volumen `postgres-data` conserva los datos de desarrollo entre arranques.

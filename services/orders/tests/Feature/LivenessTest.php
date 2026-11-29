@@ -1,13 +1,5 @@
 <?php
 
-namespace Tests\Feature;
-
-use Tests\TestCase;
-
-class LivenessTest extends TestCase
-{
-    public function test_application_exposes_its_liveness_probe(): void
-    {
-        $this->get('/up')->assertOk();
-    }
-}
+it('responde 200 cuando Laravel está en ejecución', function () {
+    $this->get('/up')->assertOk();
+});

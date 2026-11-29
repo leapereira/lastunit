@@ -6,7 +6,10 @@ services:
         WWWGROUP: ${WWWGROUP:-1000}
         POSTGRES_VERSION: '17'
     image: lastunit/orders-sail:8.5
+    ports:
+      - '127.0.0.1:${ORDERS_PORT:-8000}:80'
     environment:
+      APP_URL: http://localhost:${ORDERS_PORT:-8000}
       WWWUSER: ${WWWUSER:-1000}
       LARAVEL_SAIL: '1'
       XDEBUG_MODE: ${SAIL_XDEBUG_MODE:-off}
@@ -24,6 +27,8 @@ services:
 
   postgres:
     image: postgres:17
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     environment:
       POSTGRES_USER: lastunit_admin
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-lastunit-postgres-local}
